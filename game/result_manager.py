@@ -38,3 +38,17 @@ class ResultManager:
 
         with open(self.file_path, "w") as file:
             json.dump(results, file, indent=4)
+
+
+    def get_leaderboard(self):
+
+        results = self.load_results()
+
+        # Sort results by score from highest to lowest
+        leaderboard = sorted(
+            results,
+            key=lambda result: result["score"],
+            reverse=True
+        )
+
+        return leaderboard
