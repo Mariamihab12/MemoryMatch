@@ -56,9 +56,9 @@ result = game.select_card(apple_indexes[1])
 
 assert result == "match"
 assert game.get_matched_pairs() == 1
-assert game.get_score() == 10
+assert game.get_score() == 90
 
-print("Test 5 passed: Matching cards adds 10 points")
+print("Test 5 passed: First match scoring")
 
 
 # Test 6: Match Banana
@@ -67,9 +67,9 @@ result = game.select_card(banana_indexes[1])
 
 assert result == "match"
 assert game.get_matched_pairs() == 2
-assert game.get_score() == 30
+assert game.get_score() == 190
 
-print("Test 6 passed: Second match adds 10 points")
+print("Test 6 passed: Second match scoring")
 
 
 # Test 7: Game over
@@ -85,4 +85,3 @@ print("Test 8 passed: Moves counter")
 
 
 print("\nAll integration tests passed!")
-

@@ -2,7 +2,7 @@
 
 A desktop-based Memory Match Game developed using Python and Tkinter.
 
-The game challenges players to find matching pairs of cards while tracking their score and completion time. Players can choose between three difficulty levels and view the leaderboard after playing.
+The game challenges players to find matching pairs of cards while tracking their score, attempts, and completion time. Players can choose between three difficulty levels and view a leaderboard showing the best results for each difficulty.
 
 ## Features
 
@@ -12,12 +12,15 @@ The game challenges players to find matching pairs of cards while tracking their
   - Medium: 4 × 4 board (8 pairs).
   - Hard: 4 × 6 board (12 pairs).
 - **Card Matching:** Flip cards and find matching pairs.
-- **Scoring System:** Earn 10 points for every matching pair.
-- **Timer:** Track the time taken to complete the game.
-- **Results Screen:** Display the player's name, difficulty, final score, and completion time.
+- **Scoring System:** Calculate scores based on difficulty, matched pairs, extra attempts, and elapsed time. Scores cannot be negative.
+- **Game Statistics:** Display current score, attempts, matched pairs, remaining pairs, and elapsed time during gameplay.
+- **Timer:** Starts automatically when the player selects the first card.
+- **Results Screen:** Display the player's name, difficulty, final score, attempts, and completion time.
 - **Play Again:** Start a new game using the same settings.
-- **JSON Data Storage:** Save player results locally.
-- **Leaderboard:** Display saved results ranked by score.
+- **JSON Data Storage:** Save player results locally, including score, time, and attempts.
+- **Leaderboard:** Display saved results with ranking, player name, difficulty, score, time, and attempts.
+- **Difficulty Filter:** Filter leaderboard results by Easy, Medium, or Hard.
+- **Leaderboard Sorting:** Rank results by highest score, then fastest completion time, and finally fewest attempts within each difficulty.
 
 ## Technologies Used
 
@@ -47,8 +50,7 @@ MemoryMatch/
 │   └── results.json
 │
 ├── docs/
-│
-├── tests/
+│   └── requirements.md
 │
 ├── main.py
 ├── testcard.py
@@ -101,8 +103,68 @@ python main.py
 4. Choose a difficulty level.
 5. Flip two cards to find matching pairs.
 6. Match all pairs to complete the game.
-7. View your final score and completion time.
-8. Visit the Leaderboard to see saved results.
+7. Monitor your score, attempts, matched pairs, remaining pairs, and time.
+8. View your final results.
+9. Visit the Leaderboard to compare saved results.
+## Scoring System
+
+The scoring system considers difficulty, matched pairs, extra attempts, and elapsed time.
+
+### Scoring Formula
+
+```text
+Base Score = Matched Pairs × Difficulty Multiplier × 100
+
+Extra Attempts = max(0, Attempts - Matched Pairs)
+
+Attempts Penalty = Extra Attempts × 10
+
+Time Penalty = Elapsed Time × 2
+
+Final Score = max(0, Base Score - Attempts Penalty - Time Penalty)
+```
+
+### Difficulty Multipliers
+
+- Easy: 1
+- Medium: 1.5
+- Hard: 2
+
+Higher difficulty levels receive higher base scores to reward the additional challenge.
+
+### Scoring Examples
+
+| Difficulty | Matched Pairs | Attempts | Time | Final Score |
+|---|---:|---:|---:|---:|
+| Easy | 6 | 8 | 60 seconds | 460 |
+| Medium | 8 | 10 | 50 seconds | 1080 |
+| Hard | 12 | 15 | 100 seconds | 2170 |
+
+**Example Calculation – Easy:**
+
+```text
+Base Score = 6 × 1 × 100 = 600
+
+Extra Attempts = 8 - 6 = 2
+
+Attempts Penalty = 2 × 10 = 20
+
+Time Penalty = 60 × 2 = 120
+
+Final Score = 600 - 20 - 120 = 460
+```
+
+### Scoring Design Decisions
+
+- Each matched pair contributes 100 base points before applying the difficulty multiplier.
+- Higher difficulty multipliers reward players for completing more challenging levels.
+- Each extra attempt reduces the score by 10 points to encourage accuracy.
+- Each elapsed second reduces the score by 2 points to encourage faster completion.
+- The final score cannot be negative.
+
+The scoring values are design choices intended to balance difficulty, accuracy, and completion time.
+
+The score is recalculated during gameplay. Extra attempts and elapsed time reduce the score, while matching additional pairs increases the base score.
 
 ## Data Storage
 
@@ -112,7 +174,13 @@ Player results are stored locally in:
 data/results.json
 ```
 
-The saved information includes the player name, difficulty level, score, and completion time.
+Each saved result includes:
+
+- Player name
+- Difficulty
+- Score
+- Completion time
+- Number of attempts
 
 ## Testing
 
@@ -120,10 +188,10 @@ The project includes separate test scripts for:
 
 - Card functionality
 - Board generation
-- Game logic
+- Game logic and integration
 - Scoring system
 - Result management
-- Leaderboard sorting
+- Leaderboard sorting and filtering
 
 Run an individual test using:
 

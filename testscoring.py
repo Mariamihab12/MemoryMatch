@@ -9,40 +9,59 @@ assert scoring.get_score() == 0
 print("Test 1 passed: Initial score")
 
 
-# Test 2: First pair
-scoring.add_points()
+# Test 2: Easy difficulty
+score = scoring.calculate_score(
+    difficulty="Easy",
+    attempts=8,
+    pairs=6,
+    elapsed_time=60
+)
 
-assert scoring.get_score() == 10
-print("Test 2 passed: First pair gives 10 points")
-
-
-# Test 3: Second pair
-scoring.add_points()
-
-assert scoring.get_score() == 30
-print("Test 3 passed: Second pair gives 20 points")
+assert score == 460
+print("Test 2 passed: Easy difficulty scoring")
 
 
-# Test 4: Third pair
-scoring.add_points()
+# Test 3: Medium difficulty
+score = scoring.calculate_score(
+    difficulty="Medium",
+    attempts=10,
+    pairs=8,
+    elapsed_time=50
+)
 
-assert scoring.get_score() == 60
-print("Test 4 passed: Third pair gives 30 points")
+assert score == 1080
+print("Test 3 passed: Medium difficulty scoring")
 
 
-# Test 5: Reset score
+# Test 4: Hard difficulty
+score = scoring.calculate_score(
+    difficulty="Hard",
+    attempts=15,
+    pairs=12,
+    elapsed_time=100
+)
+
+assert score == 2170
+print("Test 4 passed: Hard difficulty scoring")
+
+
+# Test 5: Score cannot be negative
+score = scoring.calculate_score(
+    difficulty="Easy",
+    attempts=100,
+    pairs=6,
+    elapsed_time=1000
+)
+
+assert score == 0
+print("Test 5 passed: Score cannot be negative")
+
+
+# Test 6: Reset score
 scoring.reset_score()
 
 assert scoring.get_score() == 0
-print("Test 5 passed: Reset score")
-
-
-# Test 6: Reset matched pairs
-scoring.add_points()
-
-assert scoring.get_score() == 10
-print("Test 6 passed: Scoring works after reset")
+print("Test 6 passed: Reset score")
 
 
 print("All Scoring tests passed!")
-

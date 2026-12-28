@@ -4,9 +4,11 @@ from game.scoring import Scoring
 
 class Game:
 
-    def __init__(self, board):
+    def __init__(self, board, difficulty="Easy"):
         self.board = board
         self.scoring = Scoring()
+
+        self.difficulty = difficulty
 
         self.moves = 0
         self.matched_pairs = 0
@@ -40,9 +42,6 @@ class Game:
 
             self.matched_pairs += 1
 
-            # Add points when cards match
-            self.scoring.add_points()
-
             self.first_card = None
             self.second_card = None
 
@@ -70,5 +69,11 @@ class Game:
     def get_matched_pairs(self):
         return self.matched_pairs
 
-    def get_score(self):
-        return self.scoring.get_score()
+    def get_score(self, elapsed_time=0):
+
+        return self.scoring.calculate_score(
+            difficulty=self.difficulty,
+            attempts=self.moves,
+            pairs=self.matched_pairs,
+            elapsed_time=elapsed_time
+        )

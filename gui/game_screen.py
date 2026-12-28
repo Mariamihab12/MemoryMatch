@@ -1,5 +1,6 @@
 
 import tkinter as tk
+from tkinter import messagebox
 
 from game.board import Board
 from game.game import Game
@@ -17,37 +18,62 @@ class GameScreen:
         self.cols = cols
         self.main_menu_callback = main_menu_callback
 
-        # Create ResultManager object
         self.result_manager = ResultManager()
 
-        # Available card values
-        values = [
+        self.values = [
             "Apple", "Banana", "Orange",
             "Grape", "Mango", "Cherry",
             "Lemon", "Peach", "Pear",
             "Kiwi", "Melon", "Plum"
         ]
 
-        # Calculate number of pairs
-        number_of_pairs = (rows * cols) // 2
-        selected_values = values[:number_of_pairs]
+        # Store scheduled callback IDs
+        self.timer_after_id = None
+        self.hide_after_id = None
 
-        # Create game objects
-        self.board = Board(rows, cols, selected_values)
-        self.game = Game(self.board)
+        self.initialize_game()
+        self.show_board()
 
-        # Store button information
+    def initialize_game(self):
+
+        number_of_pairs = (self.rows * self.cols) // 2
+        selected_values = self.values[:number_of_pairs]
+
+        # Create new game objects
+        self.board = Board(self.rows, self.cols, selected_values)
+        self.game = Game(self.board, difficulty=self.level)
+
+        self.total_pairs = number_of_pairs
+
         self.buttons = []
         self.selected_indexes = []
 
         self.is_waiting = False
         self.game_finished = False
 
-        # Timer variable
+        # Reset timer
         self.elapsed_seconds = 0
+        self.timer_started = False
 
-        # Display game board
-        self.show_board()
+    def cancel_pending_callbacks(self):
+
+        # Cancel timer callback
+        if self.timer_after_id is not None:
+            try:
+                self.window.after_cancel(self.timer_after_id)
+            except tk.TclError:
+                pass
+
+            self.timer_after_id = None
+
+        # Cancel hide cards callback
+        if self.hide_after_id is not None:
+            try:
+                self.window.after_cancel(self.hide_after_id)
+            except tk.TclError:
+                pass
+
+            self.hide_after_id = None
 
     def show_board(self):
 
@@ -63,13 +89,45 @@ class GameScreen:
         )
         name_label.pack(pady=10)
 
+        # Statistics frame
+        stats_frame = tk.Frame(self.window)
+        stats_frame.pack(pady=10)
+
         # Score
         self.score_label = tk.Label(
-            self.window,
+            stats_frame,
             text="Score: 0",
-            font=("Arial", 16)
+            font=("Arial", 14, "bold"),
+            width=18
         )
-        self.score_label.pack(pady=10)
+        self.score_label.grid(row=0, column=0, padx=5)
+
+        # Attempts
+        self.attempts_label = tk.Label(
+            stats_frame,
+            text="Attempts: 0",
+            font=("Arial", 14),
+            width=18
+        )
+        self.attempts_label.grid(row=0, column=1, padx=5)
+
+        # Matched pairs
+        self.matched_label = tk.Label(
+            stats_frame,
+            text="Matched Pairs: 0",
+            font=("Arial", 14),
+            width=18
+        )
+        self.matched_label.grid(row=1, column=0, padx=5, pady=10)
+
+        # Remaining pairs
+        self.remaining_label = tk.Label(
+            stats_frame,
+            text=f"Remaining Pairs: {self.total_pairs}",
+            font=("Arial", 14),
+            width=18
+        )
+        self.remaining_label.grid(row=1, column=1, padx=5, pady=10)
 
         # Timer
         self.timer_label = tk.Label(
@@ -104,38 +162,63 @@ class GameScreen:
 
             self.buttons.append(button)
 
-        # Start timer
-        self.update_timer()
+        # Game controls
+        controls_frame = tk.Frame(self.window)
+        controls_frame.pack(pady=15)
+
+        restart_button = tk.Button(
+            controls_frame,
+            text="Restart",
+            font=("Arial", 12),
+            width=15,
+            command=self.restart_game
+        )
+        restart_button.grid(row=0, column=0, padx=10)
+
+        menu_button = tk.Button(
+            controls_frame,
+            text="Main Menu",
+            font=("Arial", 12),
+            width=15,
+            command=self.go_to_main_menu
+        )
+        menu_button.grid(row=0, column=1, padx=10)
+
+        exit_button = tk.Button(
+            controls_frame,
+            text="Exit",
+            font=("Arial", 12),
+            width=15,
+            command=self.window.destroy
+        )
+        exit_button.grid(row=0, column=2, padx=10)
+
+        self.update_statistics()
 
     def select_card(self, index):
 
-        # Prevent selecting cards while waiting
         if self.is_waiting or self.game_finished:
             return
 
-        # Send selection to Game class
         result = self.game.select_card(index)
 
-        # Ignore invalid selections
         if result in ("invalid", "wait"):
             return
 
         card = self.board.get_card(index)
 
-        # Reveal selected card
         self.buttons[index].config(text=card.value)
 
-        # Update score
-        self.score_label.config(
-            text=f"Score: {self.game.get_score()}"
-        )
+        # Start timer on first valid selection
+        if result == "first":
+            self.start_timer()
 
-        # First selected card
+        self.update_statistics()
+
         if result == "first":
 
             self.selected_indexes.append(index)
 
-        # Matching cards
         elif result == "match":
 
             self.selected_indexes.append(index)
@@ -149,41 +232,74 @@ class GameScreen:
 
             self.selected_indexes.clear()
 
-            # Check if game is over
+            self.update_statistics()
+
             if self.game.is_game_over():
 
                 self.game_finished = True
 
-                self.final_score = self.game.get_score()
+                self.final_score = self.game.get_score(
+                    self.elapsed_seconds
+                )
+
                 self.final_time = self.format_time()
 
-                # Save player result
                 self.result_manager.save_result(
                     self.player_name,
                     self.level,
                     self.final_score,
-                    self.final_time
+                    self.final_time,
+                    self.game.get_moves()
                 )
 
-                # Show results screen
                 self.show_results_screen()
 
-        # Different cards
         elif result == "mismatch":
 
             self.selected_indexes.append(index)
 
             self.is_waiting = True
 
-            # Hide cards after one second
-            self.window.after(1000, self.hide_cards)
+            self.hide_after_id = self.window.after(
+                1000,
+                self.hide_cards
+            )
+
+    def update_statistics(self):
+
+        current_score = self.game.get_score(
+            self.elapsed_seconds
+        )
+
+        self.score_label.config(
+            text=f"Score: {current_score}"
+        )
+
+        self.attempts_label.config(
+            text=f"Attempts: {self.game.get_moves()}"
+        )
+
+        matched = self.game.get_matched_pairs()
+
+        self.matched_label.config(
+            text=f"Matched Pairs: {matched}"
+        )
+
+        remaining = self.total_pairs - matched
+
+        self.remaining_label.config(
+            text=f"Remaining Pairs: {remaining}"
+        )
 
     def hide_cards(self):
 
-        # Hide unmatched cards in Game class
+        self.hide_after_id = None
+
+        if self.game_finished:
+            return
+
         self.game.hide_unmatched_cards()
 
-        # Update buttons
         for index in self.selected_indexes:
 
             self.buttons[index].config(text="?")
@@ -192,11 +308,29 @@ class GameScreen:
 
         self.is_waiting = False
 
+        self.update_statistics()
+
+    def start_timer(self):
+
+        if not self.timer_started:
+
+            self.timer_started = True
+
+            self.timer_label.config(text="Time: 00:00")
+
+            self.timer_after_id = self.window.after(
+                1000,
+                self.update_timer
+            )
+
     def update_timer(self):
 
-        # Stop timer when game is finished
+        self.timer_after_id = None
+
         if self.game_finished:
             return
+
+        self.elapsed_seconds += 1
 
         minutes = self.elapsed_seconds // 60
         seconds = self.elapsed_seconds % 60
@@ -205,10 +339,12 @@ class GameScreen:
             text=f"Time: {minutes:02d}:{seconds:02d}"
         )
 
-        self.elapsed_seconds += 1
+        self.update_statistics()
 
-        # Update every second
-        self.window.after(1000, self.update_timer)
+        self.timer_after_id = self.window.after(
+            1000,
+            self.update_timer
+        )
 
     def format_time(self):
 
@@ -217,13 +353,49 @@ class GameScreen:
 
         return f"{minutes:02d}:{seconds:02d}"
 
+    def restart_game(self):
+
+        answer = messagebox.askyesno(
+            "Restart Game",
+            "Are you sure you want to restart the game?"
+        )
+
+        if not answer:
+            return
+
+        # Cancel old scheduled callbacks
+        self.cancel_pending_callbacks()
+
+        # Reset game state and create a new board
+        self.initialize_game()
+
+        # Display the new game
+        self.show_board()
+
+    def go_to_main_menu(self):
+
+        answer = messagebox.askyesno(
+            "Main Menu",
+            "Are you sure you want to leave the current game?"
+        )
+
+        if not answer:
+            return
+
+        self.cancel_pending_callbacks()
+
+        self.game_finished = True
+
+        self.main_menu_callback()
+
     def show_results_screen(self):
 
-        # Clear previous screen
+        # Stop any remaining scheduled callbacks
+        self.cancel_pending_callbacks()
+
         for widget in self.window.winfo_children():
             widget.destroy()
 
-        # Congratulations
         title_label = tk.Label(
             self.window,
             text="Congratulations!",
@@ -232,7 +404,6 @@ class GameScreen:
         )
         title_label.pack(pady=30)
 
-        # Player name
         player_label = tk.Label(
             self.window,
             text=f"Player: {self.player_name}",
@@ -240,7 +411,6 @@ class GameScreen:
         )
         player_label.pack(pady=10)
 
-        # Difficulty
         difficulty_label = tk.Label(
             self.window,
             text=f"Difficulty: {self.level}",
@@ -248,7 +418,6 @@ class GameScreen:
         )
         difficulty_label.pack(pady=10)
 
-        # Final score
         score_label = tk.Label(
             self.window,
             text=f"Final Score: {self.final_score}",
@@ -256,7 +425,13 @@ class GameScreen:
         )
         score_label.pack(pady=10)
 
-        # Time taken
+        attempts_label = tk.Label(
+            self.window,
+            text=f"Attempts: {self.game.get_moves()}",
+            font=("Arial", 18)
+        )
+        attempts_label.pack(pady=10)
+
         time_label = tk.Label(
             self.window,
             text=f"Time Taken: {self.final_time}",
@@ -264,7 +439,6 @@ class GameScreen:
         )
         time_label.pack(pady=10)
 
-        # Play Again button
         play_again_button = tk.Button(
             self.window,
             text="Play Again",
@@ -274,7 +448,6 @@ class GameScreen:
         )
         play_again_button.pack(pady=10)
 
-        # Main Menu button
         main_menu_button = tk.Button(
             self.window,
             text="Main Menu",
@@ -284,7 +457,6 @@ class GameScreen:
         )
         main_menu_button.pack(pady=10)
 
-        # Exit button
         exit_button = tk.Button(
             self.window,
             text="Exit",
@@ -296,7 +468,8 @@ class GameScreen:
 
     def play_again(self):
 
-        # Start a new game with the same settings
+        self.cancel_pending_callbacks()
+
         GameScreen(
             self.window,
             self.player_name,

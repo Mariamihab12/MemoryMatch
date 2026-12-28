@@ -6,3 +6,4 @@ __pycache__/
 .idea/
 data/leaderboard_test.json
 data/test_results.json
+*.corrupted
