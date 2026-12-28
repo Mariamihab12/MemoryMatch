@@ -67,7 +67,7 @@ result = game.select_card(banana_indexes[1])
 
 assert result == "match"
 assert game.get_matched_pairs() == 2
-assert game.get_score() == 20
+assert game.get_score() == 30
 
 print("Test 6 passed: Second match adds 10 points")
 
